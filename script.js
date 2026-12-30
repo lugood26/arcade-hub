@@ -24,6 +24,15 @@ const GAMES = [
     path: "games/ridge-runner/index.html",
     comingSoon: false,
   },
+  {
+    title: "Wheelie Balance",
+    description:
+      "Pick from 5 bikes, find the balance sweet spot, and hold an endless wheelie without looping out!",
+    genre: "Balance / Arcade",
+    icon: "🛞",
+    path: "games/wheelie-balance/index.html",
+    comingSoon: false,
+  },
 ];
 
 function renderGames() {
