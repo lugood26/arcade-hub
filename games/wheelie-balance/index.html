@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wheelie Balance — Arcade Hub</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top HUD Bar -->
+  <header class="hud-bar">
+    <div class="hud-left">
+      <a href="../../index.html" class="back-btn">&larr; Back to Arcade</a>
+      <span class="bike-badge" id="hud-bike-name">Mountain Bike</span>
+    </div>
+
+    <div class="hud-stats">
+      <div class="hud-stat">
+        <span class="hud-label">SCORE</span>
+        <span class="hud-value" id="hud-score">0</span>
+      </div>
+      <div class="hud-stat hud-mult">
+        <span class="hud-label">ZONE</span>
+        <span class="hud-value" id="hud-mult">1x</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">DISTANCE</span>
+        <span class="hud-value" id="hud-dist">0m</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">TIME</span>
+        <span class="hud-value" id="hud-time">0.0s</span>
+      </div>
+      <div class="hud-stat hud-best">
+        <span class="hud-label">BEST</span>
+        <span class="hud-value" id="hud-best">0</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="icon-btn" id="btn-mute" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+      <button class="icon-btn" id="btn-restart" title="Quick Restart (R)" aria-label="Quick Restart">↻</button>
+      <button class="icon-btn" id="btn-bikes" title="Bike Select" aria-label="Bike Select">🚲</button>
+    </div>
+  </header>
+
+  <!-- Main Canvas Stage -->
+  <main class="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Subtle Prompt Before First Throttle -->
+    <div class="start-hint" id="start-hint">
+      Hold <kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> to pull up!
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div class="touch-controls">
+      <button class="touch-btn touch-btn--brake" id="touch-brake" aria-label="Rear Brake">
+        ⬇<span>Brake</span>
+      </button>
+      <button class="touch-btn touch-btn--throttle" id="touch-throttle" aria-label="Throttle">
+        ⬆<span>Throttle</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Bike Select Modal -->
+  <div class="modal-backdrop" id="screen-bikes">
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <div>
+          <h1 class="game-logo">🛞 WHEELIE BALANCE</h1>
+          <p class="modal-subtitle">Pick your ride, find the balance point, and hold the wheelie as far as you can.</p>
+        </div>
+        <div class="best-pill">🏆 Best: <span id="menu-best-score">0</span></div>
+      </div>
+
+      <div class="bikes-grid" id="bikes-grid">
+        <!-- Populated by game.js -->
+      </div>
+
+      <div class="controls-legend">
+        <span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> Throttle (Pull Up)</span>
+        <span><kbd>S</kbd> / <kbd>↓</kbd> Rear Brake (Lower Front)</span>
+        <span><kbd>R</kbd> Quick Restart</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Looped Out Modal -->
+  <div class="modal-backdrop hidden" id="screen-gameover">
+    <div class="modal-card modal-card--compact">
+      <div class="gameover-tag" id="gameover-tag">RUN ENDED</div>
+      <h2 class="modal-title" id="gameover-title">LOOPED OUT!</h2>
+      <p class="modal-subtitle" id="gameover-sub">You tipped too far past the balance point.</p>
+
+      <div class="gameover-stats">
+        <div class="go-stat">
+          <span>Score</span>
+          <strong id="go-score">0</strong>
+        </div>
+        <div class="go-stat">
+          <span>Best Score</span>
+          <strong id="go-best">0</strong>
+        </div>
+        <div class="go-stat">
+          <span>Distance</span>
+          <strong id="go-dist">0m</strong>
+        </div>
+        <div class="go-stat">
+          <span>Time</span>
+          <strong id="go-time">0.0s</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions-row">
+        <button class="btn btn-secondary" id="btn-go-bikes">Change Bike</button>
+        <button class="btn btn-primary" id="btn-go-retry">Try Again (R)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
