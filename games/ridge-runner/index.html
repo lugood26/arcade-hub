@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ridge Runner — Arcade Hub</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Sleek Minimal Top HUD -->
+  <header class="hud-bar">
+    <div class="hud-left">
+      <a href="../../index.html" class="back-btn" title="Return to Arcade Hub">&larr; Back to Arcade</a>
+      <span class="level-badge" id="hud-level-name">Pine Valley</span>
+    </div>
+
+    <div class="hud-progress-wrap" title="Level Progress">
+      <div class="hud-progress-track">
+        <div class="hud-progress-fill" id="hud-progress-fill"></div>
+      </div>
+      <span class="hud-progress-pct" id="hud-progress-pct">0%</span>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-stat">
+        <span class="hud-label">SCORE</span>
+        <span class="hud-value" id="hud-score">0</span>
+      </div>
+      <div class="hud-stat hud-combo" id="hud-combo-wrap">
+        <span class="hud-label">COMBO</span>
+        <span class="hud-value" id="hud-combo">x1</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">TIME</span>
+        <span class="hud-value" id="hud-time">0:00.0</span>
+      </div>
+      <div class="hud-stat hud-coins">
+        <span class="hud-label">COINS</span>
+        <span class="hud-value" id="hud-coins">0</span>
+      </div>
+
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-mute" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="btn-restart" title="Quick Restart (R)" aria-label="Restart Level">↻</button>
+        <button class="icon-btn" id="btn-pause" title="Pause (Esc / P)" aria-label="Pause Game">⏸</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Game Canvas -->
+  <main class="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Wipeout Banner -->
+    <div class="wipeout-banner hidden" id="wipeout-banner">
+      <div class="wipeout-title">WIPEOUT!</div>
+      <div class="wipeout-sub" id="wipeout-sub">Respawning...</div>
+    </div>
+
+    <!-- Mobile / Touch Controls -->
+    <div class="touch-controls" id="touch-controls">
+      <div class="touch-group">
+        <button class="touch-btn" data-key="leanBack" aria-label="Lean Back">↺<span>Lean Back</span></button>
+        <button class="touch-btn" data-key="leanFwd" aria-label="Lean Forward">↻<span>Lean Fwd</span></button>
+      </div>
+      <div class="touch-group">
+        <button class="touch-btn touch-btn--jump" data-key="jump" aria-label="Jump">⤒<span>Hop</span></button>
+        <button class="touch-btn" data-key="brake" aria-label="Brake">⬇<span>Brake</span></button>
+        <button class="touch-btn touch-btn--gas" data-key="gas" aria-label="Pedal">⬆<span>Pedal</span></button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Level Select Overlay -->
+  <div class="modal-backdrop" id="screen-levels">
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <div>
+          <h1 class="game-logo">🏔️ RIDGE RUNNER</h1>
+          <p class="modal-subtitle">Catch big air, stick clean landings, and conquer 5 mountain trails.</p>
+        </div>
+        <div class="modal-header-right">
+          <div class="coin-bank" id="menu-coin-bank" title="Total Coins">🪙 <span>0</span></div>
+          <button class="btn btn-secondary" id="btn-open-garage">🛠️ Garage</button>
+        </div>
+      </div>
+
+      <div class="levels-grid" id="levels-grid">
+        <!-- Populated by game.js -->
+      </div>
+
+      <div class="controls-legend">
+        <span><kbd>W</kbd> / <kbd>↑</kbd> Pedal</span>
+        <span><kbd>S</kbd> / <kbd>↓</kbd> Brake</span>
+        <span><kbd>A</kbd> / <kbd>←</kbd> Lean Back</span>
+        <span><kbd>D</kbd> / <kbd>→</kbd> Lean Forward</span>
+        <span><kbd>Space</kbd> Bunny Hop</span>
+        <span><kbd>R</kbd> Restart</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bike Customization Garage Overlay -->
+  <div class="modal-backdrop hidden" id="screen-garage">
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">🛠️ Bike Garage</h2>
+          <p class="modal-subtitle">Spend your trail coins on custom frames, tire trails, and helmets.</p>
+        </div>
+        <div class="modal-header-right">
+          <div class="coin-bank" id="garage-coin-bank">🪙 <span>0</span></div>
+          <button class="btn btn-primary" id="btn-close-garage">Done</button>
+        </div>
+      </div>
+
+      <div class="garage-sections" id="garage-sections">
+        <!-- Populated by game.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="modal-backdrop hidden" id="screen-pause">
+    <div class="modal-card modal-card--compact">
+      <h2 class="modal-title">⏸ Game Paused</h2>
+      <p class="modal-subtitle" id="pause-level-name">Pine Valley</p>
+      <div class="modal-actions-col">
+        <button class="btn btn-primary" id="btn-resume">Resume Ride</button>
+        <button class="btn btn-secondary" id="btn-pause-restart">Restart Level</button>
+        <button class="btn btn-secondary" id="btn-pause-levels">Level Select</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Summary Overlay -->
+  <div class="modal-backdrop hidden" id="screen-finish">
+    <div class="modal-card">
+      <div class="finish-stars" id="finish-stars">★★★</div>
+      <h2 class="modal-title" id="finish-title">Trail Complete!</h2>
+      <p class="modal-subtitle" id="finish-subtitle">Clean riding down the ridge.</p>
+
+      <div class="finish-stats">
+        <div class="finish-stat">
+          <span>Total Score</span>
+          <strong id="fin-score">0</strong>
+        </div>
+        <div class="finish-stat">
+          <span>Best Airtime</span>
+          <strong id="fin-airtime">0.0s</strong>
+        </div>
+        <div class="finish-stat">
+          <span>Flips Landed</span>
+          <strong id="fin-flips">0</strong>
+        </div>
+        <div class="finish-stat">
+          <span>Coins Collected</span>
+          <strong id="fin-coins">0</strong>
+        </div>
+        <div class="finish-stat">
+          <span>Finish Time</span>
+          <strong id="fin-time">0:00.0</strong>
+        </div>
+        <div class="finish-stat">
+          <span>Personal Best</span>
+          <strong id="fin-best">0</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions-row">
+        <button class="btn btn-secondary" id="btn-finish-levels">Levels</button>
+        <button class="btn btn-secondary" id="btn-finish-replay">Replay</button>
+        <button class="btn btn-primary" id="btn-finish-next">Next Level &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
