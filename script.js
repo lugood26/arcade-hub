@@ -16,13 +16,13 @@
 
 const GAMES = [
   {
-    title: "Coming Soon",
+    title: "Ridge Runner",
     description:
-      "The first mini-game is on its way. Ask to add a game anytime and it will appear right here.",
-    genre: "Slot #1",
-    icon: "✨",
-    path: "#",
-    comingSoon: true,
+      "2D physics-based mountain biking! Catch huge air, land flips, collect trail coins, and conquer 5 scenic trails.",
+    genre: "Physics / Sports",
+    icon: "🚵",
+    path: "games/ridge-runner/index.html",
+    comingSoon: false,
   },
 ];
 
