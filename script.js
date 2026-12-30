@@ -1,0 +1,69 @@
+/**
+ * Arcade Hub — Game Registry & Card Renderer
+ *
+ * HOW TO ADD A NEW GAME:
+ * 1. Create a folder under /games/your-game-slug/ with an index.html inside.
+ * 2. Add a new object to the GAMES array below:
+ *    {
+ *      title: "Snake",
+ *      description: "Classic grid-based snake. Eat apples and don't hit the walls!",
+ *      genre: "Classic",
+ *      icon: "🐍",
+ *      path: "games/snake/index.html",
+ *      comingSoon: false
+ *    }
+ */
+
+const GAMES = [
+  {
+    title: "Coming Soon",
+    description:
+      "The first mini-game is on its way. Ask to add a game anytime and it will appear right here.",
+    genre: "Slot #1",
+    icon: "✨",
+    path: "#",
+    comingSoon: true,
+  },
+];
+
+function renderGames() {
+  const grid = document.getElementById("games-grid");
+  const countPill = document.getElementById("game-count-pill");
+  if (!grid) return;
+
+  const liveGames = GAMES.filter((game) => !game.comingSoon);
+  if (countPill) {
+    const label = liveGames.length === 1 ? "1 Game Live" : `${liveGames.length} Games Live`;
+    countPill.textContent = label;
+  }
+
+  grid.innerHTML = "";
+
+  GAMES.forEach((game) => {
+    const isPlaceholder = Boolean(game.comingSoon);
+    const card = document.createElement(isPlaceholder ? "div" : "a");
+    card.className = isPlaceholder
+      ? "game-card game-card--placeholder"
+      : "game-card";
+
+    if (!isPlaceholder) {
+      card.href = game.path;
+    }
+
+    card.innerHTML = `
+      <div class="game-card-top">
+        <span class="game-icon" aria-hidden="true">${game.icon || "🎮"}</span>
+        <span class="game-tag">${game.genre || "Arcade"}</span>
+      </div>
+      <h3 class="game-title">${game.title}</h3>
+      <p class="game-description">${game.description}</p>
+      <span class="game-cta">
+        ${isPlaceholder ? "In the works" : "Play Now &rarr;"}
+      </span>
+    `;
+
+    grid.appendChild(card);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", renderGames);

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Hub — Mini-Games Built From Scratch</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">🕹️</span>
+        <div>
+          <!-- Customize your site title and tagline below -->
+          <h1 class="site-title">Arcade Hub</h1>
+          <p class="site-tagline">A collection of mini-games built from scratch</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="status-pill" id="game-count-pill">0 Games Live</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section aria-labelledby="games-heading">
+      <div class="section-header">
+        <h2 id="games-heading" class="section-title">Select a Game</h2>
+        <p class="section-subtitle">Pick a cabinet below to jump straight in — no downloads, no accounts.</p>
+      </div>
+
+      <div id="games-grid" class="games-grid">
+        <!-- Game cards are injected dynamically by script.js -->
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Built with HTML, CSS &amp; Vanilla JS &bull; Hosted free on GitHub Pages</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
