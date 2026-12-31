@@ -484,6 +484,9 @@
   // =========================================================================
   // Physics Step
   // =========================================================================
+  /* ------------------------------------------------------------------ */
+  // Richer layered particles (dust, smoke, sparks, ambient motes, wind)
+  /* ------------------------------------------------------------------ */
   function spawnSmoke(x, y, count = 2, color = "rgba(226, 232, 240, 0.55)") {
     for (let i = 0; i < count; i++) {
       state.particles.push({
@@ -495,8 +498,53 @@
         color,
         life: 0.45,
         maxLife: 0.45,
+        kind: "smoke",
       });
     }
+  }
+
+  function spawnSparks(x, y, count = 6) {
+    for (let i = 0; i < count; i++) {
+      state.particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 120,
+        vy: (Math.random() - 0.5) * 120 - 40,
+        size: 1.5 + Math.random() * 2.5,
+        color: "#fbbf24",
+        life: 0.25 + Math.random() * 0.3,
+        maxLife: 0.55,
+        kind: "spark",
+      });
+    }
+  }
+
+  function spawnWindLine(x, y) {
+    state.particles.push({
+      x,
+      y,
+      vx: -state.speed * 1.5,
+      vy: 0,
+      size: 12 + Math.random() * 16,
+      color: "rgba(255, 255, 255, 0.14)",
+      life: 0.3,
+      maxLife: 0.3,
+      kind: "wind",
+    });
+  }
+
+  function spawnMote() {
+    state.particles.push({
+      x: Math.random() * canvas.clientWidth,
+      y: Math.random() * (canvas.clientHeight * 0.62),
+      vx: -0.5 + Math.random() * 1,
+      vy: (Math.random() - 0.5) * 0.4,
+      size: 0.8 + Math.random() * 1.2,
+      color: "rgba(255, 255, 255, 0.35)",
+      life: 3 + Math.random() * 4,
+      maxLife: 7,
+      kind: "mote",
+    });
   }
 
   function stepPhysics(dt) {
@@ -505,7 +553,19 @@
       const p = state.particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.size += 8 * dt;
+      if (p.kind === "mote") {
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.y += Math.sin(performance.now() / 700 + p.x) * 0.05;
+      }
+      if (p.kind === "spark") {
+        p.vy += 90 * dt;
+        p.vx *= 0.92;
+      }
+      if (p.kind === "wind") {
+        p.life -= dt / 0.3;
+      }
+      if (p.kind !== "wind") p.size += 8 * dt;
       p.life -= dt;
       if (p.life <= 0) state.particles.splice(i, 1);
     }
@@ -552,6 +612,13 @@
         state.bumpTimer = 2.4 + Math.random() * 2.5;
         spawnSmoke(-b.wheelBase * 0.5, 0, 3, "rgba(148, 163, 184, 0.5)");
       }
+    }
+
+    // Ambient dust motes always drifting
+    if (Math.random() < 0.15) spawnMote();
+    // Subtle horizontal wind/speed lines when going fast
+    if (state.hasLifted && state.speed > 300 && Math.random() < 0.12) {
+      spawnWindLine(-b.wheelBase * 0.5, -b.wheelRadius - 8);
     }
 
     // Angular forces:
@@ -641,6 +708,7 @@
       audio.stopLoop();
       audio.playFail();
       spawnSmoke(0, 0, 10, "rgba(251, 113, 133, 0.7)");
+      spawnSparks(0, 0, 10);
       return;
     }
 
@@ -650,75 +718,407 @@
   // =========================================================================
   // Rendering
   // =========================================================================
+  // Rendering — Golden Hour visual overhaul (physics untouched)
+  // =========================================================================
+  let wRender = canvas.clientWidth;
+
+  function hashParallax(n) {
+    n = (n >>> 0) * 1664525 + 1013904223;
+    n ^= n >>> 16;
+    return (n >>> 0) / 4294967296;
+  }
+
+  function drawHaze(y0, y1) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, "rgba(15, 20, 34, 0.5)");
+    g.addColorStop(1, "rgba(15, 20, 34, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, wRender, y1 - y0);
+  }
+
+  function layerParallax(wx, speed, spacing, size, drawFn) {
+    const worldStart = wx * speed;
+    let i0 = Math.floor((worldStart - size - wRender) / spacing);
+    let i1 = Math.floor((worldStart + wRender + size) / spacing);
+    for (let i = i0; i <= i1; i++) {
+      const j = hashParallax(i);
+      const wxPos = i * spacing + (j - 0.5) * spacing * 0.5;
+      const sx = wxPos - worldStart;
+      if (sx < -size || sx > wRender + size) continue;
+      drawFn(i, sx, j);
+    }
+  }
+
+  function drawCloud(x, y, scale, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.beginPath();
+    ctx.arc(30, 30, 28, 0, Math.PI * 2);
+    ctx.arc(72, 22, 36, 0, Math.PI * 2);
+    ctx.arc(114, 30, 26, 0, Math.PI * 2);
+    ctx.arc(52, 46, 22, 0, Math.PI * 2);
+    ctx.arc(94, 44, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStreetlampPost(x, topY) {
+    ctx.save();
+    ctx.translate(x, topY);
+    ctx.strokeStyle = "#6b7280";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -46);
+    ctx.lineTo(-14, -46);
+    ctx.stroke();
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillRect(-16, -48, 4, 4);
+    ctx.restore();
+  }
+
+  function drawStreetlampGlow(x, y) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 70);
+    g.addColorStop(0, "rgba(255, 224, 160, 0.28)");
+    g.addColorStop(0.45, "rgba(255, 204, 120, 0.08)");
+    g.addColorStop(1, "rgba(255, 204, 120, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 70, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawContactShadow(x, y, angle) {
+    const stretch = 1 + Math.min(angle / 40, 1.6);
+    const alpha = Math.max(0.12, 0.5 - (angle / 60) * 0.4);
+    const g = ctx.createRadialGradient(x, y + 2, 2, x, y + 2, 44 * stretch);
+    g.addColorStop(0, "rgba(0, 0, 0, " + alpha + ")");
+    g.addColorStop(0.5, "rgba(0, 0, 0, " + alpha * 0.35 + ")");
+    g.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(x, y + 4);
+    ctx.rotate(-angle * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 44 * stretch, 10 * stretch, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function render() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const roadY = h * 0.76;
 
-    // 1. Sky
+    // 1. Sky: sunset / golden-hour gradient
     const sky = ctx.createLinearGradient(0, 0, 0, roadY);
-    sky.addColorStop(0, "#0f172a");
-    sky.addColorStop(1, "#1e293b");
+    sky.addColorStop(0, "#1e1b4b");
+    sky.addColorStop(0.42, "#5a189a");
+    sky.addColorStop(0.72, "#ff7b25");
+    sky.addColorStop(1, "#f5b942");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, roadY);
 
-    // Subtle sunset glow
-    const sunGrad = ctx.createRadialGradient(w * 0.75, roadY * 0.35, 10, w * 0.75, roadY * 0.35, 180);
-    sunGrad.addColorStop(0, "rgba(251, 146, 60, 0.25)");
-    sunGrad.addColorStop(1, "transparent");
+    // Sun (moves subtly with time)
+    const t = performance.now() / 4000;
+    const sunX = w * 0.72 + Math.sin(t) * 14;
+    const sunY = roadY * 0.55 + Math.cos(t * 0.5) * 6;
+
+    // Light rays
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 2;
+    for (let a = -24; a <= 24; a += 6) {
+      const ra = (a * Math.PI) / 180;
+      const len = 300;
+      ctx.beginPath();
+      ctx.moveTo(sunX, sunY);
+      ctx.lineTo(sunX + Math.sin(ra) * len, sunY - Math.cos(ra) * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Glowing sun
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+    ctx.translate(sunX, sunY);
+    ctx.scale(1.2, 1.0);
+    const sunGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 52);
+    sunGrad.addColorStop(0, "#fff7e6");
+    sunGrad.addColorStop(0.3, "#ffd166");
+    sunGrad.addColorStop(0.6, "#ef9522");
+    sunGrad.addColorStop(1, "rgba(239,149,34,0)");
     ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, w, roadY);
+    ctx.beginPath();
+    ctx.arc(0, 0, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    // 2. Distant Hills & City Skyline Parallax
-    drawHills(w, roadY, state.scrollX * 0.12, "#17253b", 95, 240);
-    drawSkyline(w, roadY, state.scrollX * 0.28, "#111a2e");
+    // Drifting clouds
+    const cloudOffset = state.scrollX * 0.06;
+    drawCloud(w * 0.12 - (cloudOffset * 0.25) % (w + 220) - 110, h * 0.22, 1.1, 0.82);
+    drawCloud(w * 0.58 + (cloudOffset * 0.18) % (w + 280) - 150, h * 0.30, 0.9, 0.72);
+    drawCloud(w * 0.86 - (cloudOffset * 0.3) % (w + 320) - 190, h * 0.16, 1.0, 0.62);
 
-    // 3. Asphalt Road
-    ctx.fillStyle = "#1f2937";
-    ctx.fillRect(0, roadY, w, h - roadY);
+    // ---- 2. Parallax scenery (back to front) ----
+    // Layer 1: distant hazy mountain silhouettes
+    layerParallax(state.scrollX, 0.17, 360, 240, (i, sx, j) => {
+      const mh = 55 + j * 90;
+      const mw = 320 + j * 160;
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = "#1e1a30";
+      ctx.beginPath();
+      ctx.moveTo(sx, roadY - 18);
+      ctx.lineTo(sx + mw * 0.35, roadY - 18 - mh);
+      ctx.lineTo(sx + mw, roadY - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(sx + mw * 0.2, roadY - 18);
+      ctx.lineTo(sx + mw * 0.62, roadY - 18 - mh * 0.6);
+      ctx.lineTo(sx + mw * 1.08, roadY - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    drawHaze(roadY - 200, roadY - 30);
 
-    // Curb line
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(0, roadY, w, 5);
+    // Layer 2: mid-ground city skyline with lit windows, billboards, water towers
+    layerParallax(state.scrollX, 0.34, 250, 180, (i, sx, j) => {
+      const bw = 52 + j * 72;
+      const bh = 95 + j * 140;
+      const x = sx;
+      const g = ctx.createLinearGradient(x, roadY - 18 - bh, x, roadY - 18);
+      g.addColorStop(0, "#161422");
+      g.addColorStop(1, "#2a2738");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, roadY - 18 - bh, bw, bh);
+      // Lit windows
+      ctx.fillStyle = "#ffe08a";
+      const rows = Math.floor(bh / 14), cols = Math.floor(bw / 10);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (hashParallax(i * 131 + r * 37 + c) > 0.72) {
+            ctx.fillRect(x + 6 + c * 10, roadY - 18 - bh + 6 + r * 14, 5, 8);
+          }
+        }
+      }
+      // Billboard
+      if (j > 0.75) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(x + bw - 10, roadY - 18 - bh + 30, 26, 16);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(x + bw - 8, roadY - 18 - bh + 34, 10, 6);
+      }
+      // Water tower
+      if (bh > 160 && j > 0.6) {
+        ctx.fillStyle = "rgba(148,163,184,0.45)";
+        ctx.beginPath();
+        ctx.arc(x + bw * 0.55, roadY - 18 - bh + 12, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(148,163,184,0.35)";
+        ctx.fillRect(x + bw * 0.55 - 2, roadY - 18 - bh + 21, 4, 6);
+      }
+    });
+    drawHaze(roadY - 150, roadY - 10);
 
-    // Scrolling dashed lane stripes
+    // Layer 3: closer hills, trees, chain-link fences, streetlamps
+    layerParallax(state.scrollX, 0.6, 130, 120, (i, sx, j) => {
+      const type = i % 4;
+      if (type === 0) {
+        // Hill
+        ctx.fillStyle = "#14532d";
+        ctx.beginPath();
+        ctx.arc(sx + 60, roadY - 18 + 40, 72 + j * 22, 0, Math.PI);
+        ctx.fill();
+      } else if (type === 1) {
+        // Tree
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.arc(sx + 20, roadY - 18 - 32 - j * 22, 24 + j * 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#374151";
+        ctx.fillRect(sx + 16, roadY - 18 - 32 - j * 22, 8, 38 + j * 22);
+      } else if (type === 2) {
+        // Chain-link fence post
+        ctx.strokeStyle = "rgba(99, 102, 241, 0.35)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sx + 10, roadY - 18);
+        ctx.lineTo(sx + 10, roadY - 18 - 26);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(99, 102, 241, 0.35)";
+        ctx.fillRect(sx + 6, roadY - 18 - 3, 4, 3);
+      } else {
+        // Streetlamp
+        drawStreetlampPost(sx + 14, roadY - 18);
+        drawStreetlampGlow(sx - 4, roadY - 18);
+      }
+    });
+    drawHaze(roadY - 90, roadY);
+
+    // Layer 4: foreground guardrails, curbs, grass tufts, signs, cones
+    layerParallax(state.scrollX, 0.9, 100, 100, (i, sx, j) => {
+      const type = i % 5;
+      if (type === 0) {
+        // Guardrail post
+        ctx.strokeStyle = "rgba(55, 65, 81, 0.8)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(sx + 12, roadY - 18);
+        ctx.lineTo(sx + 12, roadY - 18 - 14);
+        ctx.stroke();
+        ctx.fillStyle = "#374151";
+        ctx.fillRect(sx + 10, roadY - 18 - 16, 4, 2);
+      } else if (type === 1) {
+        // Curb / shoulder line
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, roadY - 18);
+        ctx.lineTo(sx + 70, roadY - 18);
+        ctx.stroke();
+      } else if (type === 2) {
+        // Grass tuft
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.moveTo(sx + k * 5 - 4, roadY - 18);
+          ctx.lineTo(sx + k * 5 - 4 - Math.sin(k) * 6, roadY - 18 - (9 + j * 6));
+          ctx.stroke();
+        }
+      } else if (type === 3) {
+        // Road sign
+        ctx.fillStyle = "#374151";
+        ctx.fillRect(sx + 6, roadY - 18 - 22, 3, 22);
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.moveTo(sx + 2, roadY - 18 - 24);
+        ctx.lineTo(sx + 10, roadY - 18 - 16);
+        ctx.lineTo(sx + 2, roadY - 18 - 8);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Cone
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.moveTo(sx + 8, roadY - 18);
+        ctx.lineTo(sx + 4, roadY - 18 - 14);
+        ctx.lineTo(sx + 12, roadY - 18 - 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(sx + 7, roadY - 18 - 14, 2, 3);
+      }
+    });
+
+    // ---- 3. Road surface ----
+    const roadGrad = ctx.createLinearGradient(0, roadY - 8, 0, h);
+    roadGrad.addColorStop(0, "#2d2c36");
+    roadGrad.addColorStop(1, "#1f2937");
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, roadY - 8, w, h - roadY + 8);
+
+    // Asphalt grain/noise
+    ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
+    for (let i = 0; i < w * 0.8; i++) {
+      ctx.fillRect(Math.random() * w, roadY - 8 + Math.random() * (h - roadY + 8), Math.random() * 2 + 1, Math.random() * 2 + 1);
+    }
+    ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+    for (let i = 0; i < w * 0.5; i++) {
+      ctx.fillRect(Math.random() * w, roadY - 8 + Math.random() * (h - roadY + 8), Math.random() * 2 + 1, Math.random() * 2 + 1);
+    }
+
+    // Shoulder lines (white edges)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 14]);
+    ctx.lineDashOffset = -(state.scrollX * 2.5);
+    ctx.beginPath();
+    ctx.moveTo(0, roadY - 8);
+    ctx.lineTo(w, roadY - 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, roadY + 4);
+    ctx.lineTo(w, roadY + 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Center lane stripes (dashed yellow)
     const dashStep = 110;
     const dashOffset = state.scrollX % dashStep;
     ctx.fillStyle = "#fbbf24";
     for (let x = -dashOffset; x < w + dashStep; x += dashStep) {
-      ctx.fillRect(x, roadY + (h - roadY) * 0.42, 52, 6);
+      ctx.fillRect(x, roadY - 2, 52, 6);
     }
 
-    // 4. Bike & Rider World Origin (Rear axle sits at bikeX, roadY - wheelRadius)
+    // ---- 4. Contact shadow under bike ----
     const b = state.bike;
     const rearAxleX = w * 0.32;
     const rearAxleY = roadY - b.wheelRadius;
+    drawContactShadow(rearAxleX, rearAxleY, state.angle);
 
-    // Particles
+    // ---- 5. Bike & Rider ----
+    ctx.save();
+    ctx.translate(rearAxleX, rearAxleY);
+
+    // Balance angle meter arc
+    if (state.mode === "playing" || state.mode === "looping_out") {
+      drawBalanceMeter(b, state.angle, state.inSweetSpot);
+    }
+
+    ctx.rotate(-state.angle);
+    drawSelectedBikeAndRider(b, state.angle, state.mode === "looping_out");
+    ctx.restore();
+
+    // Sweet-spot golden glow on the bike
+    if (state.mode === "playing" && state.inSweetSpot) {
+      const pulse = 0.5 + 0.4 * Math.sin(performance.now() / 200);
+      ctx.save();
+      ctx.translate(rearAxleX, rearAxleY);
+      ctx.rotate(-state.angle);
+      ctx.fillStyle = "rgba(251, 191, 36, " + pulse * 0.25 + ")";
+      ctx.beginPath();
+      ctx.arc(0, 0, b.wheelBase + 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---- 6. Particles ----
     ctx.save();
     ctx.translate(rearAxleX, roadY);
     for (const p of state.particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.kind === "spark") {
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === "wind") {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x - p.size, p.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      } else if (p.kind === "mote") {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
-    ctx.restore();
-
-    // Draw Bike + Rider pivoting around rear axle
-    ctx.save();
-    ctx.translate(rearAxleX, rearAxleY);
-
-    // Draw Balance Angle Meter Arc around rear axle
-    if (state.mode === "playing" || state.mode === "looping_out") {
-      drawBalanceMeter(b, state.angle);
-    }
-
-    // Rotate counter-clockwise for positive wheelie angle
-    ctx.rotate(-state.angle);
-    drawSelectedBikeAndRider(b, state.angle, state.mode === "looping_out");
     ctx.restore();
 
     // Wind gust indicator
@@ -728,7 +1128,7 @@
       ctx.fillStyle = "rgba(125, 211, 252, 0.85)";
       ctx.fillText(
         state.windForce > 0 ? "💨 TAILWIND" : "💨 HEADWIND",
-        rearAxleX - 40,
+        rearAxleX - 42,
         roadY - 190
       );
       ctx.restore();
@@ -765,22 +1165,21 @@
     }
   }
 
-  function drawBalanceMeter(b, angle) {
+  function drawBalanceMeter(b, angle, inSweetSpot) {
     const r = b.wheelBase + 34;
-    // Background arc (0 to loopAngle)
     ctx.lineWidth = 7;
     ctx.lineCap = "round";
 
-    // Low zone
+    // Background arc (0 to loopAngle)
     ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
     ctx.beginPath();
     ctx.arc(0, 0, r, -b.loopAngle, 0);
     ctx.stroke();
 
-    // Green sweet spot zone
+    // Sweet spot zone
     const sweetStart = -(b.sweetCenter + b.sweetHalf);
     const sweetEnd = -(b.sweetCenter - b.sweetHalf);
-    ctx.strokeStyle = "rgba(52, 211, 153, 0.75)";
+    ctx.strokeStyle = inSweetSpot ? "rgba(251, 191, 36, 0.95)" : "rgba(52, 211, 153, 0.75)";
     ctx.beginPath();
     ctx.arc(0, 0, r, sweetStart, sweetEnd);
     ctx.stroke();
@@ -794,56 +1193,108 @@
     // Current angle needle dot
     const nx = Math.cos(-angle) * r;
     const ny = Math.sin(-angle) * r;
+    const glow = inSweetSpot ? 10 : 0;
+    ctx.shadowColor = inSweetSpot ? "#fbbf24" : "transparent";
+    ctx.shadowBlur = glow;
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(nx, ny, 5.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
 
-  function drawWheel(x, y, radius, tireWidth, rimColor) {
+  function drawWheel(x, y, radius, tireWidth, rimColor, bike, front) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(state.wheelRot);
 
+    // Tire
     ctx.strokeStyle = "#090d16";
     ctx.lineWidth = tireWidth;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.strokeStyle = rimColor;
-    ctx.lineWidth = 2;
+    ctx.fillStyle = "#0a0a0a";
     ctx.beginPath();
-    ctx.arc(0, 0, radius - tireWidth * 0.5, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(0, 0, radius - tireWidth * 0.6, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.strokeStyle = "rgba(226, 232, 240, 0.55)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 4;
+    // Rim with metallic gradient
+    const rimGrad = ctx.createRadialGradient(-radius * 0.22, -radius * 0.22, 0, 0, 0, radius * 0.62);
+    rimGrad.addColorStop(0, "#b9c0cc");
+    rimGrad.addColorStop(0.5, "#6e7682");
+    rimGrad.addColorStop(1, "#2c313a");
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spokes (spinning)
+    ctx.strokeStyle = "#4b5563";
+    ctx.lineWidth = 1.4;
+    const spokes = front ? 16 : 12;
+    for (let s = 0; s < spokes; s++) {
+      const a = (s / spokes) * Math.PI * 2 + state.wheelRot * 0.5;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * -(radius - 3), Math.sin(a) * -(radius - 3));
-      ctx.lineTo(Math.cos(a) * (radius - 3), Math.sin(a) * (radius - 3));
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * radius * 0.58, Math.sin(a) * radius * 0.58);
       ctx.stroke();
     }
+
+    // Disc brake rotor
+    ctx.strokeStyle = "#9ca3af";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let s = 0; s < 8; s++) {
+      const a = (s / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * radius * 0.34, Math.sin(a) * radius * 0.34);
+      ctx.lineTo(Math.cos(a) * radius * 0.42, Math.sin(a) * radius * 0.42);
+      ctx.stroke();
+    }
+
+    // Brake caliper
+    if (bike) {
+      ctx.fillStyle = bike.frameColor;
+      ctx.beginPath();
+      ctx.arc(radius * 0.46, 0, radius * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hub
+    const hubGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.18);
+    hubGrad.addColorStop(0, "#e5e7eb");
+    hubGrad.addColorStop(1, "#9ca3af");
+    ctx.fillStyle = hubGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specular shine on rim
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.5, Math.PI * 1.55 + state.wheelRot, Math.PI * 1.95 + state.wheelRot);
+    ctx.stroke();
+
     ctx.restore();
   }
 
+
   function drawSelectedBikeAndRider(b, angle, isLoopingOut) {
-    const wb = b.wheelBase;
-    const isMoto = b.id === "surron" || b.id === "dirtbike" || b.id === "sportbike";
-    const tireWidth = b.id === "sportbike" ? 9 : b.id === "dirtbike" ? 8 : 6;
-
-    // Rear & Front Wheels
-    drawWheel(0, 0, b.wheelRadius, tireWidth, b.accentColor);
-    drawWheel(wb, 0, b.wheelRadius, tireWidth, b.accentColor);
-
-    // Bike-specific 2D vector frame
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // ---- Frame with metallic gradient ----
+    const frameGrad = ctx.createLinearGradient(-20, -40, 60, 10);
+    frameGrad.addColorStop(0, b.frameColor);
+    frameGrad.addColorStop(0.5, "#ffffff");
+    frameGrad.addColorStop(1, b.frameColor);
+
     if (b.id === "bmx") {
-      ctx.strokeStyle = b.frameColor;
+      ctx.strokeStyle = frameGrad;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -856,6 +1307,13 @@
       ctx.moveTo(24, -2);
       ctx.lineTo(44, -26);
       ctx.stroke();
+      // Chain (BMX)
+      ctx.strokeStyle = "#374151";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(24, 2);
+      ctx.stroke();
       // High-rise BMX bars
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 3;
@@ -864,8 +1322,15 @@
       ctx.lineTo(40, -44);
       ctx.lineTo(46, -44);
       ctx.stroke();
+      // Specular shine on frame
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, -8);
+      ctx.lineTo(32, -12);
+      ctx.stroke();
     } else if (b.id === "mtb") {
-      ctx.strokeStyle = b.frameColor;
+      ctx.strokeStyle = frameGrad;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.moveTo(0, 0);
@@ -878,6 +1343,24 @@
       ctx.moveTo(32, -2);
       ctx.lineTo(58, -32);
       ctx.stroke();
+      // Suspension springs (front fork)
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const t = k / 3;
+        ctx.beginPath();
+        ctx.moveTo(58 + Math.sin(t * Math.PI) * 3, -32 + t * 14);
+        ctx.lineTo(58 - Math.sin(t * Math.PI) * 3, -32 + t * 14 + 4);
+        ctx.stroke();
+      }
+      // Chain
+      ctx.strokeStyle = "#374151";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(28, 2);
+      ctx.stroke();
+      // Bars
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 3.5;
       ctx.beginPath();
@@ -885,17 +1368,46 @@
       ctx.lineTo(54, -44);
       ctx.lineTo(62, -45);
       ctx.stroke();
+      // Specular shine
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(10, -10);
+      ctx.lineTo(36, -14);
+      ctx.stroke();
     } else if (b.id === "surron") {
-      // Sleek electric dirtbike + central battery block
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(26, -30, 22, 22);
-      ctx.strokeStyle = b.frameColor;
+      // Central battery block
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(24, -28, 20, 10);
+      ctx.strokeStyle = "#9ca3af";
+      ctx.strokeRect(24, -28, 20, 10);
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(28, -26, 4, 4);
+      // Frame
+      ctx.strokeStyle = frameGrad;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(28, -28);
       ctx.lineTo(60, -34);
       ctx.lineTo(wb, 0);
+      ctx.stroke();
+      // Suspension springs
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const t = k / 3;
+        ctx.beginPath();
+        ctx.moveTo(60 + Math.sin(t * Math.PI) * 3, -34 + t * 16);
+        ctx.lineTo(60 - Math.sin(t * Math.PI) * 3, -34 + t * 16 + 4);
+        ctx.stroke();
+      }
+      // Chain
+      ctx.strokeStyle = "#374151";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(26, 2);
       ctx.stroke();
       // Seat
       ctx.strokeStyle = "#0f172a";
@@ -911,17 +1423,52 @@
       ctx.moveTo(60, -34);
       ctx.lineTo(55, -48);
       ctx.stroke();
+      // Specular shine
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, -12);
+      ctx.lineTo(34, -16);
+      ctx.stroke();
     } else if (b.id === "dirtbike") {
-      // Motocross frame, fenders, engine block
+      // Engine block
       ctx.fillStyle = "#334155";
-      ctx.fillRect(28, -24, 24, 18);
-      ctx.strokeStyle = b.frameColor;
+      ctx.fillRect(26, -22, 22, 16);
+      // Exhaust pipe
+      ctx.strokeStyle = "#4b5563";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-8, 6);
+      ctx.lineTo(-28, 6);
+      ctx.lineTo(-32, 10);
+      ctx.stroke();
+      ctx.fillStyle = "#9ca3af";
+      ctx.fillRect(-34, 8, 4, 6);
+      // Frame
+      ctx.strokeStyle = frameGrad;
       ctx.lineWidth = 5.5;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(30, -30);
       ctx.lineTo(66, -36);
       ctx.lineTo(wb, 0);
+      ctx.stroke();
+      // Suspension springs
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const t = k / 3;
+        ctx.beginPath();
+        ctx.moveTo(66 + Math.sin(t * Math.PI) * 3, -36 + t * 18);
+        ctx.lineTo(66 - Math.sin(t * Math.PI) * 3, -36 + t * 18 + 4);
+        ctx.stroke();
+      }
+      // Chain
+      ctx.strokeStyle = "#374151";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(30, 2);
       ctx.stroke();
       // High front fender
       ctx.strokeStyle = b.accentColor;
@@ -937,9 +1484,16 @@
       ctx.moveTo(12, -32);
       ctx.lineTo(48, -34);
       ctx.stroke();
+      // Specular shine
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, -14);
+      ctx.lineTo(38, -18);
+      ctx.stroke();
     } else {
       // Sportbike aerodynamic fairing
-      ctx.fillStyle = b.frameColor;
+      ctx.fillStyle = frameGrad;
       ctx.beginPath();
       ctx.moveTo(16, -28);
       ctx.lineTo(72, -36);
@@ -947,6 +1501,16 @@
       ctx.lineTo(40, -6);
       ctx.closePath();
       ctx.fill();
+      // Exhaust pipe
+      ctx.strokeStyle = "#4b5563";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-8, 6);
+      ctx.lineTo(-28, 6);
+      ctx.lineTo(-32, 10);
+      ctx.stroke();
+      ctx.fillStyle = "#9ca3af";
+      ctx.fillRect(-34, 8, 4, 6);
       // Swingarm & front fork
       ctx.strokeStyle = "#94a3b8";
       ctx.lineWidth = 5;
@@ -955,6 +1519,30 @@
       ctx.lineTo(34, -10);
       ctx.moveTo(68, -32);
       ctx.lineTo(wb, 0);
+      ctx.stroke();
+      // Suspension springs
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const t = k / 3;
+        ctx.beginPath();
+        ctx.moveTo(68 + Math.sin(t * Math.PI) * 3, -32 + t * 14);
+        ctx.lineTo(68 - Math.sin(t * Math.PI) * 3, -32 + t * 14 + 4);
+        ctx.stroke();
+      }
+      // Chain
+      ctx.strokeStyle = "#374151";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(30, 2);
+      ctx.stroke();
+      // Specular shine on fairing
+      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, -30);
+      ctx.lineTo(56, -34);
       ctx.stroke();
     }
 
@@ -965,7 +1553,8 @@
       ctx.rotate(state.riderTumbleAng);
     }
 
-    // Smooth lean with bike angle
+    // Smooth lean with bike angle — natural arm/leg bending
+    const lean = Math.min(1, Math.max(0, angle / 0.9));
     const leanOffset = Math.sin(angle) * 6;
     const hipX = isMoto ? 26 - leanOffset : 22 - leanOffset;
     const hipY = isMoto ? -34 : -30;
@@ -974,38 +1563,74 @@
     const handX = isMoto ? 58 : 48;
     const handY = isMoto ? -46 : -44;
 
-    // Legs
+    // Legs with knee bend reacting to angle
+    const kneeBend = lean * 8;
     ctx.strokeStyle = "#1e293b";
     ctx.lineWidth = 6.5;
     ctx.beginPath();
     ctx.moveTo(hipX, hipY);
-    ctx.lineTo(hipX + 10, hipY + 14);
-    ctx.lineTo(hipX + 4, -6);
+    ctx.lineTo(hipX + 10 - kneeBend, hipY + 14);
+    ctx.lineTo(hipX + 4 - kneeBend * 0.5, -6);
+    ctx.stroke();
+    // Second leg
+    ctx.beginPath();
+    ctx.moveTo(hipX + 2, hipY + 1);
+    ctx.lineTo(hipX + 12 - kneeBend, hipY + 15);
+    ctx.lineTo(hipX + 6 - kneeBend * 0.5, -5);
     ctx.stroke();
 
-    // Jacket / Torso
+    // Jacket / Torso with shaded clothing folds
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 8.5;
     ctx.beginPath();
     ctx.moveTo(hipX, hipY);
     ctx.lineTo(shoulderX, shoulderY);
     ctx.stroke();
+    // Shaded fold highlight
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(hipX + 2, hipY + 6);
+    ctx.lineTo(shoulderX + 2, shoulderY + 6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(hipX - 2, hipY + 12);
+    ctx.lineTo(shoulderX - 2, shoulderY + 12);
+    ctx.stroke();
 
-    // Arms reaching handlebars
+    // Arms reaching handlebars with elbow bend
+    const elbowBend = lean * 4;
     ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.moveTo(shoulderX, shoulderY);
+    ctx.lineTo(shoulderX + 12 - elbowBend, shoulderY - 6);
     ctx.lineTo(handX, handY);
     ctx.stroke();
 
-    // Black Dirtbike Helmet
+    // Black Dirtbike Helmet with glossy highlight
     const headX = shoulderX + 4;
     const headY = shoulderY - 13;
+    // Helmet base
     ctx.fillStyle = "#090a0f";
     ctx.beginPath();
     ctx.arc(headX, headY, 11, 0, Math.PI * 2);
     ctx.fill();
+    // Glossy helmet highlight
+    const helmGrad = ctx.createRadialGradient(headX - 3, headY - 4, 1, headX, headY, 11);
+    helmGrad.addColorStop(0, "rgba(255,255,255,0.7)");
+    helmGrad.addColorStop(0.4, "rgba(255,255,255,0.1)");
+    helmGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = helmGrad;
+    ctx.beginPath();
+    ctx.arc(headX - 3, headY - 4, 11, 0, Math.PI * 2);
+    ctx.fill();
+    // Helmet rim
+    ctx.strokeStyle = "#374151";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 11, 0, Math.PI);
+    ctx.stroke();
 
     // Dirtbike Helmet Peak / Visor & Chin Guard
     ctx.fillStyle = "#18181b";
@@ -1025,13 +1650,24 @@
     ctx.closePath();
     ctx.fill();
 
-    // Red Goggles
+    // Red Goggles with reflective tint
     ctx.fillStyle = "#ef4444";
-    ctx.fillRect(headX + 4, headY - 4, 8.5, 5);
+    ctx.beginPath();
+    ctx.ellipse(headX, headY - 2, 8.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Reflective tint / glare
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.beginPath();
+    ctx.ellipse(headX - 1.5, headY - 3, 3, 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = "#111827";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(headX - 10, headY - 2);
+    ctx.ellipse(headX, headY - 2, 8.5, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Goggle strap
+    ctx.beginPath();
+    ctx.moveTo(headX - 9, headY - 2);
     ctx.lineTo(headX + 4, headY - 2);
     ctx.stroke();
 
@@ -1046,6 +1682,8 @@
     hudMult.textContent = `${state.multiplier}x`;
     hudMult.style.color =
       state.multiplier === 3 ? "#34d399" : state.multiplier === 2 ? "#22d3ee" : "#9aa3b8";
+    if (state.inSweetSpot) hudMult.classList.add("in-sweet");
+    else hudMult.classList.remove("in-sweet");
     hudDist.textContent = `${Math.floor(state.distance)}m`;
     hudTime.textContent = `${state.wheelieTime.toFixed(1)}s`;
     hudBest.textContent = Math.max(bestScore, Math.floor(state.score));

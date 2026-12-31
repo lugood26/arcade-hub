@@ -48,11 +48,13 @@ body {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.55rem 1rem;
-  background: rgba(11, 13, 20, 0.92);
+  background: rgba(11, 13, 20, 0.85);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
   z-index: 20;
   flex-shrink: 0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
 .hud-left,
@@ -97,6 +99,37 @@ body {
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.1;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(19, 25, 43, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+  transition: all 150ms;
+}
+
+.hud-stat:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(19, 25, 43, 0.8);
+}
+
+.hud-mult {
+  position: relative;
+}
+
+.hud-mult::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 10px;
+  background: conic-gradient(from 0deg, transparent 0%, rgba(251, 191, 36, 0.35) 100%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hud-mult.in-sweet::after {
+  opacity: 1;
 }
 
 .hud-label {
@@ -125,18 +158,21 @@ body {
   height: 34px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--surface-solid);
+  background: rgba(19, 25, 43, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--text);
   font-size: 0.95rem;
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: background 150ms, border-color 150ms;
+  transition: all 150ms;
 }
 
 .icon-btn:hover {
-  background: var(--surface-hover);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(19, 25, 43, 0.9);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
 }
 
 /* ==========================================================================
@@ -163,13 +199,16 @@ body {
   transform: translateX(-50%);
   padding: 0.55rem 1.1rem;
   border-radius: 999px;
-  background: rgba(15, 20, 34, 0.78);
+  background: rgba(15, 20, 34, 0.82);
   border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   font-size: 0.92rem;
   font-weight: 600;
   pointer-events: none;
   white-space: nowrap;
   z-index: 10;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
 .touch-controls {
@@ -193,8 +232,9 @@ body {
   height: 70px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 20, 34, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 20, 34, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #fff;
   font-size: 1.35rem;
   font-weight: 800;
@@ -204,6 +244,12 @@ body {
   justify-content: center;
   gap: 0.15rem;
   touch-action: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.touch-btn:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(15, 20, 34, 0.85);
 }
 
 .touch-btn span {
@@ -251,11 +297,13 @@ body {
   max-width: 460px;
   max-height: 90vh;
   overflow-y: auto;
-  background: var(--surface);
+  background: rgba(19, 25, 43, 0.9);
   border: 1px solid var(--border);
   border-radius: 18px;
   padding: 1.5rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
 }
 
 .modal-card--wide {
@@ -316,18 +364,21 @@ body {
   gap: 0.4rem;
   padding: 1rem;
   border-radius: 14px;
-  background: var(--surface-solid);
+  background: rgba(19, 25, 43, 0.7);
   border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: transform 150ms, border-color 150ms, background 150ms;
+  transition: all 150ms;
 }
 
 .bike-card:hover {
   transform: translateY(-3px);
-  background: var(--surface-hover);
+  background: rgba(19, 25, 43, 0.9);
   border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 .bike-card-top {
@@ -464,6 +515,15 @@ kbd {
 .btn-secondary:hover {
   background: var(--surface-hover);
   border-color: rgba(255, 255, 255, 0.25);
+}
+
+@keyframes sweetPulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.sweet-glow {
+  animation: sweetPulse 2s ease-in-out infinite;
 }
 
 @media (max-width: 680px) {
