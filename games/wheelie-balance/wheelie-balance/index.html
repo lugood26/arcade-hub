@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Wheelie Balance — Golden Hour</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="game-container">
+    <!-- Hub links (kept from the original game) -->
+    <nav class="hub-links" aria-label="Game hub">
+      <a href="#" class="hub-btn" id="btnHub">&#9664; Hub</a>
+      <span class="hub-divider">•</span>
+      <a href="#" class="hub-btn" id="btnAllGames">All Games &#9654;</a>
+    </nav>
+
+    <canvas id="game"></canvas>
+
+    <!-- Overlay screens (start + bike select) -->
+    <div id="overlay" class="overlay">
+
+      <div id="screen-start" class="screen active">
+        <div class="glass-panel title-card">
+          <h1>Wheelie Balance</h1>
+          <p class="subtitle">Golden Hour Edition</p>
+          <p class="hint">Hold the sweet spot, keep the front wheel up — don't loop out.</p>
+          <button id="btnStart" class="btn">Select Bike</button>
+        </div>
+      </div>
+
+      <div id="screen-bikes" class="screen">
+        <div class="glass-panel">
+          <h2>Choose Your Ride</h2>
+          <div id="bikeGrid" class="bike-grid"></div>
+          <p class="hint">Tap a bike to ride &bull; use keys or on-screen controls</p>
+          <button id="btnBack" class="btn ghost">&#8592; Back</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- On-screen touch controls -->
+    <div id="controls" class="controls">
+      <button id="btnLeft" class="ctl ctl-left" aria-label="Lean back / lower front wheel">&#9664;</button>
+      <button id="btnRight" class="ctl ctl-right" aria-label="Lean forward / raise front wheel">&#9654;</button>
+      <button id="btnThrottle" class="ctl ctl-throttle" aria-label="Throttle">THROTTLE</button>
+      <button id="btnBrake" class="ctl ctl-brake" aria-label="Brake">BRAKE</button>
+    </div>
+  </div>
+<script src="game.js"></script>
+</body>
+</html>
